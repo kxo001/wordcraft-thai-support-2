@@ -74,6 +74,10 @@ rayon = "1"
 unicode-bidi = "0.3"
 unicode-segmentation = "1"
 unicode-linebreak = "0.1"
+# Thai has no spaces between words and UAX #14 leaves it to a dictionary: the dictionary segmenter
+# of ICU4X finds the line breaks inside Thai text (Unicode-3.0). Without the default `auto` feature
+# the LSTM models stay out of the build (the dictionary alone is smaller, and builds for wasm).
+icu_segmenter = { version = "2", default-features = false, features = ["compiled_data"] }
 unicode-script = "0.5"
 regex = { version = "1", default-features = false, features = ["std", "unicode", "perf"] }
 regex-automata = { version = "0.4", default-features = false, features = ["std", "syntax", "meta", "nfa-pikevm", "unicode"] }

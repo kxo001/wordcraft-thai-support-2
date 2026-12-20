@@ -1049,6 +1049,8 @@ fn break_positions(text: &str, rp: &wordcraft_doc::resolve::ResolvedPara, cs_sla
         found.sort_unstable();
         found.dedup();
     }
+    // Thai has no spaces between words either: it wraps between words, which a dictionary finds.
+    wordcraft_doc::thai::add_breaks(text, &mut found);
     // UAX #14 breaks between a full stop and an opening parenthesis; Word keeps
     // "2023.(Example" whole and wraps it at the space before.
     found.retain(|&i| !(text.get(..i).is_some_and(|t| t.ends_with('.')) && text.get(i..).is_some_and(|t| t.starts_with('('))));

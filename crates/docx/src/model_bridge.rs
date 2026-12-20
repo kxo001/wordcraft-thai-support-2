@@ -452,7 +452,7 @@ pub fn to_shared_model(source: &wordcraft_doc::Document) -> Result<craft_wordmod
     document.body = blocks_to_shared(&source.body)?;
     document.last_section = convert_ref(&source.last_section)?;
     document.parts = source.parts.iter().map(|(&id, part)| Ok((id, part_value_to_shared(part)?))).collect::<Result<_, DocxError>>()?;
-    document.styles = Arc::new(styles_to_shared(source.styles.as_ref())?);
+    document.styles = Arc::new(styles_to_shared(&crate::thai::styles_for_export(source))?);
     document.numbering = Arc::new(convert_ref(source.numbering.as_ref())?);
     document.comments = convert_ref(&source.comments)?;
     document.revisions = convert_ref(&source.revisions)?;

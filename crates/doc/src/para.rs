@@ -649,19 +649,48 @@ impl Paragraph {
         let off = self.clamp(off);
         let Some(before) = self.text.get(..off) else { return 0 };
         let mut idx = off;
-        let mut seen_word = false;
+        let mut word_end = None;
         for (i, c) in before.char_indices().rev() {
             let w = crate::bidi::is_word_char(c);
             if w {
-                seen_word = true;
+                word_end.get_or_insert(i + c.len_utf8());
                 idx = i;
-            } else if seen_word {
+            } else if word_end.is_some() {
                 break;
             } else {
                 idx = i;
             }
         }
-        idx
+        // Inside a run of Thai the word starts at the last word break before the end of that word.
+        idx.max(word_end.and_then(|end| self.thai_word_start(end)).unwrap_or(0))
+    }
+    /// The start of the Thai word that ends at `end`, if the character before `end` is Thai.
+    fn thai_word_start(&self, end: usize) -> Option<usize> {
+        let (at, _) = self.text.get(..end)?.char_indices().next_back()?;
+        let words = crate::thai::run_words(&self.text, at)?;
+        words.into_iter().rev().find(|&w| w < end)
+    }
+    /// The end of the Thai word that holds the character at `off`, unless it is the last word of
+    /// its run: that one ends where the ordinary rules end it (after the spaces that follow).
+    fn thai_word_end(&self, off: usize) -> Option<usize> {
+        let words = crate::thai::run_words(&self.text, off)?;
+        let run_end = words.last().copied()?;
+        words.into_iter().find(|&w| w > off).filter(|&w| w < run_end)
+    }
+    /// `(a, b)`, the word around `off` by the ordinary rules, cut to the Thai word around `off`
+    /// when `off` is in a run of Thai.
+    fn thai_word_clamp(&self, off: usize, a: usize, b: usize) -> (usize, usize) {
+        let t = &self.text;
+        let after = t.get(off..).and_then(|s| s.chars().next()).is_some_and(crate::thai::is_thai);
+        let at = if after {
+            Some(off)
+        } else {
+            t.get(..off).and_then(|s| s.char_indices().next_back()).filter(|&(_, c)| crate::thai::is_thai(c)).map(|(i, _)| i)
+        };
+        let Some(words) = at.and_then(|at| crate::thai::run_words(t, at)) else { return (a, b) };
+        let lo = words.iter().rev().copied().find(|&w| if after { w <= off } else { w < off });
+        let hi = if after { words.iter().copied().find(|&w| w > off) } else { Some(off) };
+        (lo.map_or(a, |lo| a.max(lo)), hi.map_or(b, |hi| b.min(hi)))
     }
     /// End of the word after `off`, including trailing spaces (Ctrl+Right, like Word).
     pub fn word_end(&self, off: usize) -> usize {
@@ -682,7 +711,7 @@ impl Paragraph {
                 break;
             }
         }
-        end
+        self.thai_word_end(off).map_or(end, |thai| end.min(thai))
     }
     /// The word around `off` (double-click): (start, end) without trailing space.
     pub fn word_at(&self, off: usize) -> (usize, usize) {
@@ -706,6 +735,7 @@ impl Paragraph {
             }
             b = off + i + c.len_utf8();
         }
+        let (a, b) = self.thai_word_clamp(off, a, b);
         // Word also selects the trailing spaces.
         let mut e = b;
         for (i, c) in self.text.get(b..).unwrap_or("").char_indices() {
@@ -919,6 +949,38 @@ mod tests {
         assert_eq!(p.sentence_at(3), (0, 21));
         assert_eq!(p.next_boundary(0), 1);
         assert_eq!(p.prev_boundary(0), 0);
+    }
+
+    /// Thai has no spaces between words: Ctrl+arrow and a double-click move by word, and a tone
+    /// mark or a vowel sign is part of its word.
+    #[test]
+    fn thai_words_are_found_by_a_dictionary() {
+        let text = "การพัฒนาโปรแกรม ที่ น้ำ";
+        let p = Paragraph::with_text(text, CharProps::default());
+        let words = crate::thai::run_words(text, 0).unwrap();
+        assert!(words.len() > 2, "{words:?}");
+        let second = words[1];
+        // Ctrl+Right from the start stops at the end of the first word, not of the run.
+        assert_eq!(p.word_end(0), second);
+        // Ctrl+Left from the end of the first word comes back to the start.
+        assert_eq!(p.word_start(second), 0);
+        // A double-click inside the second word selects that word alone.
+        let mid = words[1] + text.get(words[1]..).unwrap().chars().next().unwrap().len_utf8();
+        let (a, b) = p.word_at(mid);
+        assert_eq!(a, words[1]);
+        assert!(b <= words[2] && b > mid, "{a}..{b} in {words:?}");
+        // The last word of the run ends, as every word does, after the spaces that follow it.
+        let last = words[words.len() - 2];
+        assert_eq!(p.word_end(last), text.find("ที่").unwrap());
+    }
+
+    #[test]
+    fn a_tone_mark_does_not_split_a_thai_word() {
+        let p = Paragraph::with_text("น้ำ ผู้ใช้", CharProps::default());
+        let (a, b) = p.word_at(0);
+        assert_eq!((a, b), (0, "น้ำ ".len()), "the word and its trailing space");
+        let user = "น้ำ ".len();
+        assert_eq!(p.word_at(user + "ผ".len()).0, user);
     }
 
     #[test]

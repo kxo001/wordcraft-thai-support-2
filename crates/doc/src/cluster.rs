@@ -38,10 +38,18 @@ fn is_dependent(c: char) -> bool {
         | 0x1A7F)
 }
 
+/// A Thai vowel written before the consonant it is spoken after (เ แ โ ใ ไ). Graphemes (UAX #29)
+/// leave it a cluster of its own, but a line never ends after it and a caret never stops between
+/// it and its consonant.
+fn is_thai_leading_vowel(c: char) -> bool {
+    matches!(u32::from(c), 0x0E40..=0x0E44)
+}
+
 /// No caret stop between `prev` and `next` although a grapheme boundary falls there: `next` is a
-/// sign that belongs to the syllable before it, or `prev` stacks the next consonant.
+/// sign that belongs to the syllable before it, `prev` stacks the next consonant, or `prev` is a
+/// Thai vowel written before `next`.
 pub fn joins_cluster(prev: char, next: char) -> bool {
-    is_stacker(prev) || is_dependent(next)
+    is_stacker(prev) || is_dependent(next) || is_thai_leading_vowel(prev)
 }
 
 /// Is `off` a cluster boundary of `text` (0 and `text.len()` always are)?
@@ -188,6 +196,23 @@ mod tests {
             v.push(&s[a..b]);
         }
         v
+    }
+
+    /// "เวิร์ด" and "ไทย": the vowel เ / ไ is written before its consonant.
+    #[test]
+    fn a_thai_vowel_written_before_its_consonant_stays_with_it() {
+        let text = "\u{0E40}\u{0E27}\u{0E34}\u{0E23}\u{0E4C}\u{0E14} \u{0E44}\u{0E17}\u{0E22}";
+        for (i, c) in text.char_indices() {
+            if matches!(c, '\u{0E40}' | '\u{0E44}') {
+                let after = i + c.len_utf8();
+                assert!(!is_cluster_boundary(text, after), "caret stop between {c} and its consonant");
+                assert!(!cluster_starts(text).contains(&after));
+                assert!(next_cluster(text, i) > after, "{c} is stepped over with its consonant");
+            }
+        }
+        // The consonant and the rest of the syllable still part from the next syllable.
+        let two = "\u{0E40}\u{0E01}\u{0E40}\u{0E02}";
+        assert!(is_cluster_boundary(two, "\u{0E40}\u{0E01}".len()));
     }
 
     #[test]
