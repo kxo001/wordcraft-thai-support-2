@@ -40,6 +40,11 @@ pub(super) static BUNDLED: &[&[u8]] = &[
     include_bytes!("../../../../assets/fonts/Inter-Italic.ttf"),
     include_bytes!("../../../../assets/fonts/Inter-BoldItalic.ttf"),
     include_bytes!("../../../../assets/fonts/JetBrainsMono-Regular.ttf"),
+    // Sarabun (Thai with Latin letters and digits): the browser has no system Thai font, and the
+    // face covers a whole Thai run, Latin included, so one face draws it.
+    include_bytes!("../../../../assets/fonts/Sarabun-Regular.ttf"),
+    include_bytes!("../../../../assets/fonts/Sarabun-Bold.ttf"),
+    include_bytes!("../../../../assets/fonts/Sarabun-Italic.ttf"),
 ];
 
 #[derive(Clone)]

@@ -187,15 +187,14 @@ fn a_thai_run_with_latin_falls_back_to_one_face() {
     }
     // A Thai font with OpenType tables, as the per-character fallback prefers.
     assert!(f.has_layout_tables(), "{} shapes Thai", f.family);
-    // Without system fonts and without craft-fonts' Thai face (built in since craft-fonts
-    // 3d9ab3a1) no bundled face covers Thai: the caller keeps the per-character path.
+    // Without system fonts (a browser has none) the bundled Sarabun covers a whole Thai run,
+    // Latin letters and digits included, so Thai draws as letters and not as boxes.
     let bundled = FontDb::with_font_dirs(Vec::new());
     bundled.set_system_fallback(false);
     let latin = bundled.face(FALLBACK_FAMILY, "Regular");
-    // Expected from the embedded font list, not from the database under test.
-    let thai_bundled = crate::CRAFT_FONTS.iter().any(|f| f.scripts.contains(&"Thai"));
-    assert_eq!(bundled.fallback_for('น', 0).is_some(), thai_bundled);
-    assert_eq!(bundled.fallback_for_run(&chars, latin.id(), false, false).is_some(), thai_bundled);
+    assert!(bundled.fallback_for('น', 0).is_some());
+    let face = bundled.fallback_for_run(&chars, latin.id(), false, false).expect("a bundled face covers the Thai run");
+    assert!(chars.iter().all(|c| face.covers(*c)), "{} covers the run", face.family);
 }
 
 /// With only bundled Latin faces and no system fallback, a Thai run has no single covering face,
@@ -203,10 +202,11 @@ fn a_thai_run_with_latin_falls_back_to_one_face() {
 /// caller's per-character path is not exercised here.
 #[test]
 fn a_run_without_a_covering_face_keeps_the_per_character_path() {
-    // Use only this repository's Latin faces. Optional craft-fonts inputs can contain a
-    // complete Thai face even when system font loading is disabled.
+    // Use only this repository's Latin faces. Optional craft-fonts inputs and the bundled Sarabun
+    // contain a complete Thai face even when system font loading is disabled.
     let bundled = FontDb::with_font_dirs(Vec::new());
-    bundled.faces.write().unwrap().retain(|face| BUNDLED.iter().any(|bytes| std::ptr::eq(face.data(), *bytes)));
+    // Without the bundled Thai face (Sarabun) too: the fixture is Latin faces only.
+    bundled.faces.write().unwrap().retain(|face| face.family != "Sarabun" && BUNDLED.iter().any(|bytes| std::ptr::eq(face.data(), *bytes)));
     bundled.set_system_fallback(false);
     let latin = bundled.face(FALLBACK_FAMILY, "Regular");
     let chars: Vec<char> = THAI_RUN.chars().filter(|c| !c.is_whitespace()).collect();
