@@ -15,9 +15,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check out craft-fonts (the Thai font for the browser)
+        run: |
+          git init craft-fonts
+          git -C craft-fonts fetch --depth 1 https://github.com/storytold/craft-fonts b076417b5880bd4154bd22f00695b1d28c6bea83
+          git -C craft-fonts checkout FETCH_HEAD
       - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
       - run: cargo install trunk --locked
       - run: cd apps/wordcraft-web && trunk build --release
+        env:
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/web
