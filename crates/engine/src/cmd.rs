@@ -38,6 +38,7 @@ pub mod paste_cells;
 pub mod phonetic;
 pub mod protect;
 pub mod references;
+mod report;
 pub mod review;
 pub mod shape_fill;
 pub mod smart_art;
@@ -92,6 +93,7 @@ pub fn registry() -> Registry {
     v.extend(packs::specs());
     v.extend(design::specs());
     v.extend(defaults::specs());
+    v.extend(report::specs());
     v.extend(references::specs());
     v.extend(fields::specs());
     v.extend(mailings::specs());

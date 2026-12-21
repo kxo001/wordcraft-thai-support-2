@@ -104,6 +104,8 @@ fn substitutes_by_name(family: &str) -> (&'static [&'static str], bool) {
     const HEBREW: &[&str] = &["Helvetica", "Noto Sans Hebrew", "Arial", "Tahoma", "Geeza Pro", "DejaVu Sans", "Source Sans 3"];
     #[cfg(not(any(windows, target_os = "macos")))]
     const HEBREW: &[&str] = &["Noto Sans Hebrew", "Segoe UI", "Arial", "Tahoma", "DejaVu Sans", "Source Sans 3"];
+    // Sarabun is the bundled Thai face with Latin letters (it looks like TH Sarabun New, the common
+    // Thai report font), so a browser, which has no system Thai font, still draws Thai documents.
     // Thai document fonts (TH Sarabun New, Cordia New, the UPC families…): Thai faces, every one
     // with Thai letters; [`substitute`] prefers one with Latin letters and digits too, so a run
     // mixing Thai and Latin keeps one font at one size, as Word substitutes Cordia New for the
@@ -111,11 +113,11 @@ fn substitutes_by_name(family: &str) -> (&'static [&'static str], bool) {
     // Linux Working Group families. The Mac's Thonburi and Sathu carry Apple's `morx` tables
     // instead of OpenType ones; the shaper applies those, so their marks stack as they should.
     #[cfg(windows)]
-    const THAI: &[&str] = &["Cordia New", "Leelawadee UI", "Leelawadee", "Tahoma", "Noto Sans Thai", "Browallia New", "Angsana New"];
+    const THAI: &[&str] = &["Cordia New", "Leelawadee UI", "Leelawadee", "Tahoma", "Sarabun", "Noto Sans Thai", "Browallia New", "Angsana New"];
     #[cfg(target_os = "macos")]
-    const THAI: &[&str] = &["Thonburi", "Ayuthaya", "Sathu", "Krungthep", "Noto Sans Thai", "Tahoma"];
+    const THAI: &[&str] = &["Thonburi", "Ayuthaya", "Sathu", "Krungthep", "Sarabun", "Noto Sans Thai", "Tahoma"];
     #[cfg(not(any(windows, target_os = "macos")))]
-    const THAI: &[&str] = &["Noto Sans Thai", "Laksaman", "Garuda", "Waree", "Tlwg Typo", "Loma", "Umpush", "Noto Serif Thai"];
+    const THAI: &[&str] = &["Sarabun", "Noto Sans Thai", "Laksaman", "Garuda", "Waree", "Tlwg Typo", "Loma", "Umpush", "Noto Serif Thai"];
     // Serif Thai document fonts (Angsana New, EucrosiaUPC, Norasi…) prefer a serif Thai face.
     #[cfg(windows)]
     const THAI_SERIF: &[&str] = &["Angsana New", "AngsanaUPC", "Noto Serif Thai", "Cordia New", "Leelawadee UI", "Tahoma", "Noto Sans Thai"];
@@ -1203,6 +1205,17 @@ mod tests {
         // Latin and other script families are unchanged.
         assert!(!is_thai_family("Arial") && !is_thai_family("Tahoma") && !is_thai_family("Calibri") && !is_thai_family("David"));
         assert_eq!(substitutes("Calibri").first(), Some(&"Carlito"));
+    }
+
+    /// A browser has no system Thai font: a document in TH Sarabun New, the usual Thai report
+    /// font, still draws in the bundled Sarabun, Thai and Latin in one face.
+    #[test]
+    fn a_thai_report_font_resolves_to_the_bundled_sarabun_without_system_fonts() {
+        let db = FontDb::with_font_dirs(Vec::new());
+        db.set_system_fallback(false);
+        let face = resolve_in(&db, "TH Sarabun New", false, false).face;
+        assert_eq!(face.family, "Sarabun");
+        assert!("น้ำ ค่ำ เวิร์ด Hello 123".chars().filter(|c| !c.is_whitespace()).all(|c| face.covers(c)));
     }
 
     #[test]

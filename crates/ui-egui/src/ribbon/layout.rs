@@ -150,6 +150,17 @@ pub(super) fn layout(row: &mut RibbonRow<'_>, app: &mut WordApp) {
                         .show(ui);
                 });
             });
+            // Thai project reports: tidy the document and lay it out as one. Paste the text into a blank
+            // document first to start from text.
+            menu_button(ui, stacked("Project\nReport", "margins"), tl!("Project Report"), Some("report.format"), |ui, _| {
+                MenuItem::command(CommandRef::new("report.format")).label(tl!("Format as Thai Project Report")).show(ui);
+                MenuItem::command(CommandRef::with_params(
+                    "report.format",
+                    json!({"clean": true, "headings": true, "styles": false, "page": false, "numbers": false}),
+                ))
+                .label(tl!("Tidy and Mark Headings Only"))
+                .show(ui);
+            });
             Button::command(CommandRef::new("layout.fitOnePage"))
                 .label(tl!("Fit\nOne Page"))
                 .icon(IconId::new("fitOnePage"))
