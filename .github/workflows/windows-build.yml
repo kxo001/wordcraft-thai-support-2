@@ -1,0 +1,25 @@
+# Builds the Windows desktop app (wordcraft.exe) and keeps it as a downloadable zip.
+# Run it from Actions → windows-build → Run workflow, then download the artifact.
+name: windows-build
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo build --release -p wordcraft
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist/WordCraft | Out-Null
+          Copy-Item target/release/wordcraft.exe dist/WordCraft/WordCraft.exe
+          Compress-Archive -Path dist/WordCraft -DestinationPath WordCraft-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WordCraft-windows-x64
+          path: WordCraft-windows-x64.zip
+          retention-days: 30
