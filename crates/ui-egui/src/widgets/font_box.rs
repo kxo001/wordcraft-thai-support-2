@@ -132,7 +132,15 @@ impl WordApp {
         if let Some(catalog) = &self.font_catalog {
             return Arc::clone(catalog);
         }
-        Arc::clone(Catalog::global())
+        let catalog = Arc::clone(Catalog::global());
+        // A browser page cannot start the picker's scanning thread, so without this the font
+        // field stays on "Loading fonts…" and redraws the page ten times a second, which made
+        // the whole web app sluggish. There the first scan runs here, once.
+        #[cfg(target_arch = "wasm32")]
+        if !catalog.is_ready() {
+            catalog.rescan();
+        }
+        catalog
     }
 
     /// The font pickers' remembered state: stars and the one recent-fonts list.
